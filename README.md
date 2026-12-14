@@ -2,22 +2,13 @@
 
 独立业务应用起始模板。核心库由 Git 子模块固定版本，应用通过自己的入口提供商品适配、规则与评测。模板只含合成样例。核心仓库和 Python 包统一使用 `public_agent`。开始本地业务开发前先断开 GitHub 远端。
 
-## 首次获取
+## 内网开发
 
-需要 Git、Python 3.12 和对本私有仓库的读取权限。仅在获准访问 GitHub 的导入环境执行。使用组织镜像时，同级目录下需同时镜像 `aik_agent.git` 和 `public_agent.git`，并保留锁定的核心提交。请勿在 URL 中写入令牌。
+**[内网开发指南](docs/intranet.md)** 包含 GitHub 单向导入、内网镜像克隆、断开外网远端、离线验收、[内网 Agent 接手指令](docs/intranet.md#daily)和[核心升级与回滚](docs/intranet.md#upgrade)。
 
-```bash
-git clone --recurse-submodules https://github.com/w8660094/aik_agent.git
-cd aik_agent
-git submodule status
-python3 -I detach.py
-git remote -v
-git -C core remote -v
-```
+只需递归克隆 `aik_agent`。`core/` 是固定版本的 `public_agent` 子模块，由 `run.py` 从 `core/src/` 导入。业务修改放在应用仓库，`core/` 保持只读。真实代码和数据仅在公司内网管理。
 
-最后两条命令都应无输出。`detach.py` 仅针对刚克隆的原始模板，检查工作区和两个仓库地址后移除 GitHub 的 origin，并设置 `push.default=nothing`。已有本地业务版本库或组织镜像请自行按组织策略管理远端。保留 `.gitmodules` 中的相对路径，后续可绑定获准的同级镜像。该脚本只处理 Git 配置，网络访问仍由运行环境控制。
-
-如果需反复同步，另保留一份只读的上游副本。业务改动只进入下游应用版本库。更新核心时先核验新提交，在隔离目录更新子模块指针、`core.lock.yaml` 和必要的依赖，再运行原有契约与业务回归。保留上一组合以便回滚。
+首次获取请按指南第 1 节选择导入方式。包名迁移合入前，需要先保留迁移分支，再从初始 `main` 运行 `detach.py`。已有内网仓库请保留受控远端。
 
 ## 离线验收
 
