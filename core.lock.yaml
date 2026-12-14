@@ -1,0 +1,6 @@
+contract: downstream-v1
+core_sha: 654db601396de1e77ef90ccbf191b1f1235c8159
+contract_source_sha: 7b3033cb9c68c65a4922e60c01742233691128e0
+contract_sha256: 6775f77344c2657ec648d22273f4e7ba312df4cb507eb293739edbd8cfc6fe39
+dependency_lock_sha256: d16bf10b4d89d79ce14ce950fb9000dc9a16bc2e839b5664f6f3a3377a6cb442
+profile: synthetic-only

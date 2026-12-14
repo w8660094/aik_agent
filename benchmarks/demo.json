@@ -1,0 +1,4 @@
+[
+  {"sku_id":"sample-mat","category":"home","title":"Blue placemat","mock_title":"Blue placemat","expected":"passed"},
+  {"sku_id":"sample-bowl","category":"pet","title":"Green pet bowl","mock_title":"DEMO_ONLY Green pet bowl","expected":"dlq_needs_review"}
+]
