@@ -8,8 +8,8 @@ from typing import Literal
 from PIL import Image, ImageDraw
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
-from aigc_agent.batch_runner import BatchSKUItem
-from aigc_agent.sop.skill_engine import SkillRegistry
+from public_agent.batch_runner import BatchSKUItem
+from public_agent.sop.skill_engine import SkillRegistry
 
 
 class Sample(BaseModel):

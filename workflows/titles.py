@@ -1,4 +1,4 @@
-from aigc_agent.planner import ExecutionPlan, PlanTask
+from public_agent.planner import ExecutionPlan, PlanTask
 
 
 def title_plan(item):

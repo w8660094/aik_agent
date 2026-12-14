@@ -77,3 +77,15 @@ def test_only_known_template_remotes_can_be_detached():
     assert approved("git@github.com:w8660094/public_agent.git", "public_agent")
     assert not approved("https://github.com/w8660094/unrelated.git", "aik_agent")
     assert not approved("https://example.org/w8660094/aik_agent.git", "aik_agent")
+
+
+def test_application_uses_only_the_pinned_public_package():
+    import sys
+
+    import public_agent
+    from adapters.catalog import BatchSKUItem
+    from public_agent.batch_runner import BatchSKUItem as CoreItem
+
+    assert Path(public_agent.__file__).resolve() == ROOT / "core/src/public_agent/__init__.py"
+    assert BatchSKUItem is CoreItem
+    assert not any(name.split(".")[0] == "aigc_agent" for name in sys.modules)

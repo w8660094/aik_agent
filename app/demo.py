@@ -2,9 +2,9 @@ import json
 import tempfile
 from pathlib import Path
 
-from aigc_agent.batch_runner import AsyncBatchRunner
-from aigc_agent.memory.store import LongTermMemoryStore
-from aigc_agent.orchestrator import DAGReActOrchestrator
+from public_agent.batch_runner import AsyncBatchRunner
+from public_agent.memory.store import LongTermMemoryStore
+from public_agent.orchestrator import DAGReActOrchestrator
 
 from adapters.catalog import build_item, load_samples
 from adapters.offline import OfflineClient
