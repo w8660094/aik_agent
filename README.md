@@ -1,10 +1,10 @@
 # aik_agent
 
-独立业务应用起始模板。核心库由 Git 子模块固定版本，应用通过自己的入口提供商品适配、规则与评测。模板只含合成样例。开始本地业务开发前先断开 GitHub 远端。
+独立业务应用起始模板。核心库由 Git 子模块固定版本，应用通过自己的入口提供商品适配、规则与评测。模板只含合成样例。核心仓库名是 public_agent，Python 导入名仍为 `aigc_agent`。开始本地业务开发前先断开 GitHub 远端。
 
 ## 首次获取
 
-需要 Git、Python 3.12 和对本私有仓库的读取权限。仅在获准访问 GitHub 的导入环境执行。使用组织镜像时，同级目录下需同时镜像 `aik_agent.git` 和 `aigc_agent.git`，并保留锁定的核心提交。请勿在 URL 中写入令牌。
+需要 Git、Python 3.12 和对本私有仓库的读取权限。仅在获准访问 GitHub 的导入环境执行。使用组织镜像时，同级目录下需同时镜像 `aik_agent.git` 和 `public_agent.git`，并保留锁定的核心提交。请勿在 URL 中写入令牌。
 
 ```bash
 git clone --recurse-submodules https://github.com/w8660094/aik_agent.git

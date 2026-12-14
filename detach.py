@@ -21,7 +21,7 @@ def approved(url, repo):
 
 
 def detach(root):
-    targets = [(root, "aik_agent"), (root / "core", "aigc_agent")]
+    targets = [(root, "aik_agent"), (root / "core", "public_agent")]
     # Preflight both checkouts before changing either. Never edit arbitrary remotes.
     origins = []
     for path, repo in targets:

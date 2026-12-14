@@ -74,6 +74,6 @@ def test_core_lock_disagreement_stops_bootstrap():
 
 def test_only_known_template_remotes_can_be_detached():
     assert approved("https://github.com/w8660094/aik_agent.git", "aik_agent")
-    assert approved("git@github.com:w8660094/aigc_agent.git", "aigc_agent")
+    assert approved("git@github.com:w8660094/public_agent.git", "public_agent")
     assert not approved("https://github.com/w8660094/unrelated.git", "aik_agent")
     assert not approved("https://example.org/w8660094/aik_agent.git", "aik_agent")
