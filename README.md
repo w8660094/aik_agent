@@ -13,17 +13,21 @@
 
 ## 离线验收
 
-以下示例使用 macOS 或 Linux。在运行环境先准备好本地 wheel 目录，或使用获准的软件包镜像。仓库不包含 Python 解释器或第三方依赖包。示例锁定版本使用 Python 3.12 验证。
+先按[第 2 节](docs/intranet.md#verify)确认 Python 环境，再按实际条件[选择安装方式](docs/intranet.md#install)。模板使用 Python 3.12 验证。仓库不附带第三方依赖包。
+
+- pip 已配置获准的公司包源时，执行 `.venv/bin/python -m pip install -r requirements.lock`。
+- 完全离线时，先在匹配平台准备并导入完整的 `wheelhouse/`，再按指南安装。缺少离线包时不要使用 `--no-index` 反复重试。
+
+安装成功后在应用根目录执行以下命令。
 
 ```bash
-python3.12 -m venv .venv
-.venv/bin/python -m pip install --no-index --find-links ./wheelhouse -r requirements.lock
+.venv/bin/python -m pip check
 .venv/bin/python -I -B run.py check
 .venv/bin/python -I -B run.py test
 .venv/bin/python -I -B run.py demo
 ```
 
-若使用已经配置好的受控包源，可将安装行换为 `.venv/bin/python -m pip install -r requirements.lock`。Windows 可使用 `.venv\Scripts\python.exe`。若特定平台需要额外依赖，在下游复验并维护独立依赖锁。版本清单的摘要用于检查文件变化，安装包的可信来源和完整性由导入方核验。
+Windows 可使用 `.venv\Scripts\python.exe`。若特定平台需要额外依赖，在下游复验并维护独立依赖锁。版本清单的摘要用于检查文件变化，安装包的可信来源和完整性由导入方核验。
 
 - `check` 检查子模块检出版本、Git 索引指针、源码变更、固定测试摘要、依赖版本和实际导入位置。
 - `test` 运行 4 项来自上游的 v1 接入测试及 19 项模板测试。初始预期为 23 项通过。仅在收集冻结的 v1 测试时，`contracts/conftest.py` 临时映射旧导入名。应用代码直接导入 `public_agent`。
