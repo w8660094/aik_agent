@@ -1,49 +1,34 @@
-# 内网开发指南
+# aik_agent 内网开发指南
 
-**只拉取一次 `aik_agent`，并带上子模块。** 根目录是业务应用，`core/` 是 `public_agent` 在某次提交的检出副本。运行 `run.py` 时，Python 从 `core/src/public_agent/` 导入核心。同级目录无需再放一份 `public_agent`，也无需另装同名包。
+这是内网开发者和 Agent 的共同入口。**日常只在 `aik_agent/` 工作。** 其中的 `core/` 是锁定版本的 `public_agent` 子模块。`run.py` 从 `core/src/public_agent/` 导入核心，无需再克隆一份或另装同名包。
 
-| 位置 | 谁负责 | 开发内容 |
-| --- | --- | --- |
-| `public_agent` 上游 | 外网 Agent | 通用框架、接口、合成样例和离线测试 |
-| 内网的 `aik_agent/` | 内网 Agent | 商品适配、业务 SOP、工作流、质检和业务回归 |
-| `aik_agent/core/` | 内网按版本引入 | 可在公司内网分支修改，合并上游主线并保留定制 |
+<a id="handoff"></a>
+## 每次开工，给内网 Agent 这段话
 
-**默认通过 `main` 单向交付。** 外网先把通用改动合入 `public_agent/main`，再用通过验收的提交更新 `aik_agent/main` 的子模块和锁文件。内网以模板 `main` 记录的核心 SHA 为准。即使核心 `main` 又有更新，也保持已验收的版本，直到下一次升级。
+> 先读仓库里的 `AGENTS.md` 和 `docs/intranet.md`，再处理本次任务。按第 3 节检查应用和核心版本、远端、未提交改动与离线基线。保留已有业务代码和核心定制，只改本次任务相关内容。优先使用插件，改核心或引入上游时执行第 4 节。未经授权不要连接真实服务或发布，所有业务内容留在内网。完成后按第 5 节报告改动、验证结果、未验证项和回滚方法。
+>
+> 本次任务（可替换）　选一个品类，按第 3 节接入一条商品标题 SOP。先让模拟客户端跑通正常通过、违规转人工和无匹配规则三种情况，补齐回归测试。
 
+| 现在的情况 | 从这里开始 |
+| --- | --- |
+| 首次使用，只有外网模板或公司 Git 地址 | [1. 选择一种导入方式](#setup)，再做[离线验收](#verify) |
+| 已有业务代码，准备继续开发 | [3. 日常检查与业务开发](#daily)，跳过初始化和断开远端 |
+| 需要改核心、合并外网更新或迁移旧版本 | [4. 定制与升级](#upgrade) |
+| 交付、回滚或排查失败 | [5. 交付与回滚](#delivery) · [常见问题](#troubleshooting) |
+| 只想获取新版指南 | [6. 单独更新指南](#guide-update)，无需升级核心 |
+
+**外网只向内网单向交付。** 外网 Agent 维护通用框架和合成样例。内网 Agent 负责商品、SOP、模型、工作流、质检与真实评测。双方都通过各自的 `main` 交付。外网 `aik_agent/main` 的版本锁指定了验收过的上游核心，内网在此基础上保留自己的提交。
+
+真实代码、商品、SOP、地址、凭证、日志、截图和评测结果只留在公司内网。不要回推 GitHub 或向外网发送业务内容。需要上游支持时，仅使用公司允许公开的独立合成案例。Git 忽略规则和本地推送配置不能替代公司的网络隔离。
+
+<a id="setup"></a>
 ## 1. 首次导入
 
-以下命令使用 Bash、Git 和 Python 3.12。首次导入使用空目录，遇到错误立即停止。**已有业务仓库请直接看[日常开发](#daily)和[升级](#upgrade)，不要重新初始化。**
+以下命令使用 Bash、Git 和 Python 3.12。**只选 A、B 之一**，在空的父目录中操作。任一步失败先停下排查。除克隆外，下文均从 `aik_agent/` 根目录执行。
 
-### 可以从 GitHub 拉取模板
+### A. 公司已提供内网仓库
 
-仅在公司允许访问 GitHub 的导入环境执行。使用已有只读权限，凭证不要写进 URL。
-
-```bash
-git clone --branch main --recurse-submodules https://github.com/w8660094/aik_agent.git
-cd aik_agent
-python3.12 -I detach.py
-```
-
-`detach.py` 仅用于刚克隆、干净的 `origin/main` 副本。它会移除根仓库和 `core/` 的 GitHub 远端，并将默认推送设置为 `nothing`。在引入业务内容前检查结果。
-
-```bash
-git remote -v
-git -C core remote -v
-git config --local --get push.default
-git -C core config --local --get push.default
-git submodule status
-git status --short
-```
-
-前两条应无输出，接着两条都应显示 `nothing`。子模块 SHA 前应为空格，出现 `-`、`+` 或 `U` 时先排查。最后一条应无输出。**核对通过后才引入真实业务内容。** 这些设置只修改本地 Git 配置，网络隔离仍由公司环境负责。
-
-如果需要团队协作，在通过第 2 节验收后，将根仓库关联到公司内部的应用仓库。内网应用仓库与内网可写的核心仓库应位于同一父路径。单独维护只读上游镜像。不要恢复外网远端。
-
-### 只能访问内网 Git
-
-由获准的导入流程将模板及核心提交带入内网。将选定的应用版本放到内网应用仓库，在同级提供 `public_agent.git` 内网核心仓库，并保留 `core.lock.yaml` 指定的提交。`.gitmodules` 的相对路径 `../public_agent.git` 会通过应用仓库地址解析。
-
-在本机将 `APP_GIT` 设为批准的内网应用仓库地址，确认内网 `main` 已包含要使用的版本，再执行以下命令。
+将 `APP_GIT` 设为批准的内网应用仓库地址。使用模板默认的 [子模块配置](../.gitmodules) 时，内网需在同一父路径提供 `aik_agent.git` 和 `public_agent.git`，后者须包含应用锁定的提交及完整历史。
 
 ```bash
 git clone --branch main --recurse-submodules "${APP_GIT:?请先设置内网应用仓库地址}" aik_agent
@@ -53,50 +38,97 @@ git -C core remote -v
 git submodule status
 ```
 
-确认所有拉取和推送地址均指向获准的内网服务。此路径保留内网远端，跳过 `detach.py`。如果缺少锁定的核心提交，请先核实内网核心仓库已接收该提交及完整历史，再初始化子模块。不要手动切到核心分支的最新提交。
+确认拉取、推送都只指向获准的内网服务，子模块 SHA 前为空格。**保留这些内网远端，跳过 `detach.py`，进入第 2 节。**
 
+### B. 通过获准的导入环境从 GitHub 获取模板
+
+仅在公司允许访问 GitHub 的环境中执行。使用只读权限，不在 URL 中写凭证。导入副本不能含有业务资料。
+
+```bash
+git clone --branch main --recurse-submodules https://github.com/w8660094/aik_agent.git
+cd aik_agent
+python3.12 -I detach.py
+git remote -v
+git -C core remote -v
+git config --local --get push.default
+git -C core config --local --get push.default
+git submodule status
+git status --short
+```
+
+[detach.py](../detach.py) 只用于刚克隆的干净模板。两次 `remote -v` 应无输出，两次 `push.default` 都应显示 `nothing`，子模块 SHA 前应为空格，最后一条应无输出。核对后通过批准的方式导入内网，保留应用和核心的 Git 历史。单人离线开发可保持无远端。团队协作时先在内网建立第 4 节的仓库，团队成员再走 A 路径。
+
+<a id="verify"></a>
 ## 2. 离线验收
 
-在 `aik_agent` 根目录准备与系统、CPU 架构和 Python 3.12 匹配的获准依赖包，放入 `wheelhouse/`。无需模型密钥。
+首次使用时，将与系统、CPU 架构和 Python 3.12 匹配的获准依赖包放进 `wheelhouse/`。仓库不附带这些包。已有可用的 `.venv` 可跳过安装。完整核心测试还要准备 Node.js，部分测试会启动本机临时 HTTP 服务。
 
 ```bash
 python3.12 -m venv .venv
 .venv/bin/python -m pip install --no-index --find-links ./wheelhouse -r requirements.lock
 .venv/bin/python -m pip check
+```
+
+日常执行前三项。首次接手、改核心或升级时再执行 `test-core`。这些命令不需要模型密钥。最后一条只给离线测试进程传入基础环境变量，避免模型配置和代理变量干扰模拟请求。只在公司批准的离线环境使用，保留网络隔离。
+
+```bash
 .venv/bin/python -I -B run.py check
 .venv/bin/python -I -B run.py test
 .venv/bin/python -I -B run.py demo
+env -i PATH="$PATH" HOME="$HOME" LANG="${LANG:-C}" TMPDIR="${TMPDIR:-/tmp}" \
+  .venv/bin/python -I -B run.py test-core
 ```
 
-| 验收项 | 初始模板的预期结果 |
+| 命令 | 怎么判断通过 |
 | --- | --- |
-| `check` | 打印 `synthetic-only` 和锁定 SHA，子模块、依赖、契约与导入位置校验通过 |
-| `test` | 23 项通过，其中 4 项为固定的 v1 验收测试 |
-| `demo` | 两件合成商品中 1 件通过，1 件按规则转人工，失败和费用均为零 |
+| `check` | 显示 `synthetic-only`、运行与上游 SHA、插件 API。依赖、契约摘要、子模块指针和导入路径一致 |
+| `test` | 当前初始模板 23 项通过，其中 [4 项 v1 固定契约](../contracts/v1/test_downstream_contract_v1.py) 必须实际通过。后续新增用例单独计入 |
+| `demo` | 两件合成商品，餐垫通过，宠物碗因 `DEMO_ONLY` 转人工。失败 0 次，模拟调用 3 次，费用为零 |
+| `test-core` | 核心测试无失败，单独记录跳过项、警告与环境限制 |
 
-模拟结果位于 `var/<核心短 SHA>/demo-*/report.json`。此流程只验证接入和处理逻辑，真实服务权限、模型效果与成本需要在内网另测。
+用 `check` 打印的核心 SHA 前 12 位和 `demo` 输出的 `run` 找到 `var/<核心短 SHA>/<run>/report.json`。同目录的 `outputs/batch_manifest.json` 记录批次明细。生成和模型裁判使用模拟客户端，离线通过只证明模板接入正常。
 
 <a id="daily"></a>
 ## 3. 日常开发
 
-在现有工作区先检查 `git status --short --branch`、`git remote -v` 和 `git -C core remote -v`。保留本地修改，发现外网远端时先停下核实。
+### 先确认手中的版本
 
-把下面这段直接交给内网 Agent。
+```bash
+git status --short --branch
+git remote -v
+git rev-parse HEAD
+git submodule status
+git -C core status --short --branch
+git -C core remote -v
+git -C core rev-parse HEAD
+cat core.lock.yaml
+```
 
-> 先读 README.md、AGENTS.md 和 docs/intranet.md，检查根仓库和 core 的版本、远端与未提交改动。按第 2 节跑通模板，保留 demo 和 contracts/v1。新增独立业务入口，先在 adapters/ 映射一个品类的商品字段，拒绝空 ID、重复 SKU 和无法唯一匹配的规则。在 skills/ 接入对应 SOP，在 workflows/ 编排任务，在 judges/ 增加验收规则，在 tests/ 补回归。先用模拟客户端，再按公司授权接入内网服务。优先用插件和依赖注入。如果需修改 core/，先确认其远端仅限内网，再在内网专用分支提交，按第 4 节验收。禁止向外网推送或发消息。交付时在内网记录应用和核心 SHA、测试结果与回滚方式。
+远端只能为空或指向获准的内网服务。若有未提交工作，先确认归属并保留，不能直接重置或更新子模块。干净副本按第 2 节记录基线，再从内网应用的已验收版本开任务分支。日常业务需求通常只修改应用层，无需更新 `core/`。
 
-业务代码只提交到公司内部版本库。真实商品、SOP、密钥、日志、截图和评测结果均留在内网。`data/`、`skills/private/`、`benchmarks/private/` 和 `var/` 默认被 Git 忽略，需另行在内网受控存储中管理。需要上游改进时，仅用公司允许公开的独立合成样例描述问题。
+<a id="first-task"></a>
+### 第一个任务可以从一条标题 SOP 开始
 
-### 优先使用扩展接口
+以下是内网要实现的业务路径。保留 [演示入口](../app/demo.py)、[合成样本](../benchmarks/demo.json) 和 `contracts/v1/`。在 `app/` 下新建独立业务入口，显式配置内网数据、规则目录和客户端。`run.py demo` 固定使用模拟数据，不会自动载入业务目录。
 
-- [模型适配](../adapters/offline.py)实现 `JsonModelProvider`，通过 `client=` 注入。该协议仅描述 JSON 文本请求。图片、视频及其他工具需独立验证服务范围和失败处理。
-- [标题插件](../judges/title_plugin.py)通过 `AgentPlugin(api_version=1, ...)` 注册确定性否决规则。参见[应用入口](../app/demo.py)。工具和图文视频质检使用独立的插件名与算子名，注册函数同步执行。插件是受信任代码，不提供进程隔离。
-- 只有扩展点不足时才直接改核心。为每项定制记录用途、测试和移除条件。把业务专用配置、密钥和真实样本留在内网受控目录。
+| 步骤 | 改哪里 | 验收标准 |
+| --- | --- | --- |
+| 1. 映射商品 | 参考 [adapters/catalog.py](../adapters/catalog.py) | 先映射 SKU、品类、标题和素材。空 ID、重复 SKU 在调用模型前拒绝 |
+| 2. 接入 SOP | 参考 [skills/demo/SKILL.md](../skills/demo/SKILL.md) | 为一个品类声明允许的工具和标题规则。无匹配或多重匹配就停止或转人工 |
+| 3. 编排与执行 | 参考 [workflows/titles.py](../workflows/titles.py) 和 [adapters/offline.py](../adapters/offline.py) | 先用模拟客户端跑通标题任务。确认超时、重试上限和费用预算，未知模型不自动回退 |
+| 4. 质检 | 参考 [标题插件](../judges/title_plugin.py) 和 [结果验收](../judges/acceptance.py) | 正常标题通过，违规标题转人工。核对产物、原因、调用次数和费用 |
+| 5. 回归 | 在 [tests/](../tests/) 添加用例 | 覆盖前述结果、模型失败及断点续跑，验证同一任务不会重复产生外部副作用 |
+
+- 模型通过 `client=` 注入，`JsonModelProvider` 仅描述 JSON 文本调用。其他工具、图片和视频要分别核验授权、失败和回退路径。工具和质检优先用 `AgentPlugin(api_version=1, ...)` 注册，使用唯一名称和同步注册函数。插件在进程内运行，只加载可信代码。
+- `data/`、`skills/private/`、`benchmarks/private/`、`var/` 默认由 Git 忽略。按内网规定单独管理数据和规则版本。密钥通过获准的凭证管理方式提供。
+- 将商品族拆分为开发集、回归集和独立保留集。同一商品的变体放在同一组。开发集用于调试，回归集用于版本对照，保留集仅用于最终验收。真实服务需要单独授权和内网验证。
 
 <a id="upgrade"></a>
 ## 4. 在内网定制和升级核心
 
 ### 仓库和版本
+
+先确定本次是 A（只改内网核心）还是 B（引入上游）。两种情况都要做 C 的对照验收。仅修改应用代码时按第 3 节验证，然后直接进入第 5 节。
 
 | 仓库 | 用途 |
 | --- | --- |
@@ -109,7 +141,7 @@ python3.12 -m venv .venv
 | 锁文件字段 | 约定 |
 | --- | --- |
 | `upstream_sha` | 已验收并引入的上游主线提交 |
-| `core_sha` | 实际运行的提交。与 Git 索引中的子模块指针、`core/HEAD` 一致，包含上游版本和原有定制历史 |
+| `core_sha` | 实际运行的提交。与 Git 索引中的子模块指针、`git -C core rev-parse HEAD` 的结果 一致，包含上游版本和原有定制历史 |
 | `extension_api` | 应用支持的插件接口版本，当前为 1 |
 
 首次迁移旧版应用时先备份并运行旧版验收。旧锁只有 `core_sha` 时，根据历史找出实际的上游基线，不能将定制提交误记为上游。先在隔离副本合入支持扩展接口 v1 的核心，再按需移植新版启动器、校验工具、插件样例及测试。第一次需人工核对两个 SHA、版本字段和子模块指针，以旧契约复验，提交为新的基线。之后按以下流程升级。
@@ -123,7 +155,7 @@ python3.12 -m venv .venv
 git -C core switch -c team/local-change
 ```
 
-修改核心并在 `core/` 内提交，保持两个工作区干净，只允许根仓库显示未暂存的 `core` 指针变化。直接执行 C 节的本地定制命令。不要在游离 HEAD 上长期开发。
+分支名仅为示例，每次使用新分支。修改核心并在 `core/` 内提交代码和回归测试，记录定制原因及何时可移除。保持两个工作区干净，只允许根仓库显示未暂存的 `core` 指针变化。直接执行 C 节的本地定制命令。
 
 ### B. 将新的上游版本合入内网定制
 
@@ -147,7 +179,7 @@ git -C core switch -c team/local-change
 
 ### C. 自动对照验收
 
-在应用根目录按场景选择一条命令。默认仅验证。加 `--stage` 会在两套检查全部通过后暂存指针和锁文件，不会提交、推送或切换线上服务。
+在应用根目录按场景选择一条命令。下面两条都带 `--stage`，两套检查全部通过后才暂存指针和锁文件。去掉 `--stage` 可以只验证。工具不会提交、推送或切换线上服务。
 
 ```bash
 # A. 仅有内网定制
@@ -159,12 +191,52 @@ git -C core switch -c team/local-change
 .venv/bin/python -I -B core_sync.py --upstream "$CORE_SHA" --stage
 ```
 
-工具只读取本地已提交的历史。它核验上游归属、原有定制的祖先关系、工作区和未完成合并。它在两个临时副本中使用同一个应用提交，分别对旧核心与候选运行 `check`、`test`、`demo`、`test-core`，并比较模拟状态、调用次数与成本。不会复制未提交的文件和仓库外数据。两次使用同一 Python 环境，需事先备好依赖与测试所需的 Node 等工具。核心测试允许本进程的本机临时 HTTP 服务，请在获准的隔离环境中运行。
+[core_sync.py](../core_sync.py) 只读取本地已提交的历史。它核验上游归属、原有定制的祖先关系、工作区和未完成合并。它在两个临时副本中使用同一个应用提交，分别对旧核心与候选运行 `check`、`test`、`demo`、`test-core`，并比较模拟状态、调用次数与成本。不会复制未提交的文件和仓库外数据。两次使用同一 Python 环境，需事先备好依赖与测试所需的 Node 等工具。核心测试允许本进程的本机临时 HTTP 服务，请在获准的隔离环境中运行。
 
-通过后核对 `git diff --cached --submodule=short`。若旧版与新版需不同的依赖或业务适配，应在独立环境分别验证完整版本组合。合成测试和 Git 历史检查无法证明所有业务语义均兼容，尤其要检查冲突解决后的行为。用相同的内网回归集比较质量、转人工率、失败率和费用，分开输出、记忆及审校状态。保留集只用于最终验收。
+通过后核对 `git diff --cached --submodule=short`。若旧版与新版需不同的依赖或业务适配，应在独立环境分别验证完整版本组合。合成测试和 Git 历史检查无法证明所有业务语义均兼容，尤其要检查冲突解决后的行为。
 
-### D. 交付和回滚
+<a id="delivery"></a>
+## 5. 交付与回滚
 
-1. 先将通过验收的核心提交交付到**内网**核心仓库 main，确保能从内网获取。若合并产生了不同的运行提交，切换到最终提交并重新验收。避免压缩或重写定制历史。
-2. 再将 `core` 指针和 `core.lock.yaml` 作为一次应用提交交付到内网应用仓库 main。其他人检出该应用版本后执行 `git submodule update --init --recursive` 并复验。不要用 `--remote` 跟随上游最新分支。
-3. 验证失败时原应用锁保持不变，候选分支留在本地供检查。若需回滚，先保留当前工作，从干净副本检出上一版应用提交，按锁初始化子模块，恢复相应依赖和状态快照。先跑 `check`、`test` 和 `demo`，再核对在途任务和已发生的费用，避免重复执行。
+用同一批内网回归样本对照已验收版本（Baseline）与候选版本（Candidate）。隔离两次的输出、记忆、归档和审校记录。比较质量、转人工率、失败率和费用。`core_sync.py` 只做合成对照，不能替代这一步。
+
+1. **先交付核心，再交付应用。** 如果改动了核心，将通过验收的核心提交合入内网核心仓库 `main`，确保其他机器能取到它。若合并产生了不同的运行提交，用干净应用副本切换至最终核心提交并重新执行第 4 节 C。避免压缩或重写定制历史。
+2. 在内网应用分支检查实际差异。改过核心时，把 `core` 指针和 `core.lock.yaml` 一起提交，再按内网评审流程合入应用 `main`。其他人从干净副本检出应用提交，确认内网远端后执行 `git submodule update --init --recursive` 并复验。不要加 `--remote`。
+3. 验证失败时保留原锁，候选分支留在本地供检查。若需回滚，先保留当前工作，在干净副本检出上一版应用提交，按锁初始化子模块，恢复对应的依赖和状态快照。复跑 `check`、`test` 和 `demo`，核对在途任务和已发生的费用，避免重复执行。
+
+### 每轮结束，内网 Agent 按此格式交付
+
+- **任务与改动**　改变了什么行为，涉及哪些文件，是否修改核心。
+- **可复现版本**　应用提交、`upstream_sha`、`core_sha`、插件版本，以及内网保存的数据集与 SOP 版本。
+- **验证结果**　列出实际执行的命令、通过、失败和跳过数量。区分模拟结果、真实业务验收和未验证项，说明与基线的差异。
+- **风险与回滚**　遗留问题、上一可用版本、状态恢复步骤与下一步。全部记录只保存在内网。
+
+<a id="troubleshooting"></a>
+### 常见问题
+
+| 现象 | 处理 |
+| --- | --- |
+| `core/` 为空，或 `git submodule status` 以 `-` 开头 | 先核实内网源和锁定提交是否齐全，再在干净副本初始化子模块 |
+| 子模块前有 `+` 或 `U`，或提示版本不一致 | `+` 表示检出版本与索引不同，`U` 表示冲突。先保存改动，区分正在开发的候选与误切版本，按第 4 节处理 |
+| 缺少依赖，或版本与锁文件不一致 | 核对 Python、平台和 `requirements.lock`，补齐获准的离线包。不要通过修改摘要绕过检查 |
+| 测试提示 SOCKS 代理依赖缺失 | 按第 2 节单独运行离线核心测试，检查进程环境。不要改系统代理或使用真实服务验证 |
+| `core_sync.py` 拒绝候选 | 检查未提交文件、暂存区、未完成的合并、历史完整性和插件版本。查明原因前保留原版本 |
+
+<a id="guide-update"></a>
+## 6. 只更新内网指南
+
+外网开发者在变更接入方式、命令、版本锁或验收标准时，同步更新 `aik_agent/main` 中的 `docs/intranet.md`。内网 Agent 日常以公司已评审并随应用交付的版本为准。公司专有配置和补充规则单独保存在内网。
+
+已有业务项目只想看新版说明时，将 `TEMPLATE_MIRROR` 设为获准的 **`aik_agent` 模板内网只读镜像**，与第 4 节的核心镜像区分开。在应用根目录运行下列命令，仅抓取模板主线并比较文档，保留当前工作区、暂存区和核心版本。
+
+```bash
+(
+  set -e
+  git fetch --no-tags --no-recurse-submodules "${TEMPLATE_MIRROR:?请设置模板内网只读镜像}" \
+    refs/heads/main:refs/remotes/template/main
+  git diff HEAD refs/remotes/template/main -- docs/intranet.md
+  git show refs/remotes/template/main:docs/intranet.md
+)
+```
+
+在内网任务分支中合入适用的文档变化，保留本地约定，核对命令与当前脚本版本后再交付。没有镜像时，通过批准的导入流程取得这份 Markdown 文件再比对。不要直接用外网模板覆盖应用目录。
