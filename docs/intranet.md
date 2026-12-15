@@ -24,7 +24,7 @@
 <a id="setup"></a>
 ## 1. 首次导入
 
-以下命令使用 Bash、Git 和 Python 3.12。**只选 A、B 之一**，在空的父目录中操作。任一步失败先停下排查。除克隆外，下文均从 `aik_agent/` 根目录执行。
+以下命令使用 Bash、Git 和 Python 3.12。若环境只提供 `python` 或 `python3`，先用 `-V` 确认版本。指向 3.12 时，可以用该命令替换下文的 `python3.12`。**只选 A、B 之一**，在空的父目录中操作。任一步失败先停下排查。除克隆外，下文均从 `aik_agent/` 根目录执行。
 
 ### A. 公司已提供内网仓库
 
@@ -59,17 +59,64 @@ git status --short
 [detach.py](../detach.py) 只用于刚克隆的干净模板。两次 `remote -v` 应无输出，两次 `push.default` 都应显示 `nothing`，子模块 SHA 前应为空格，最后一条应无输出。核对后通过批准的方式导入内网，保留应用和核心的 Git 历史。单人离线开发可保持无远端。团队协作时先在内网建立第 4 节的仓库，团队成员再走 A 路径。
 
 <a id="verify"></a>
-## 2. 离线验收
+## 2. 安装依赖与离线验收
 
-首次使用时，将与系统、CPU 架构和 Python 3.12 匹配的获准依赖包放进 `wheelhouse/`。仓库不附带这些包。已有可用的 `.venv` 可跳过安装。完整核心测试还要准备 Node.js，部分测试会启动本机临时 HTTP 服务。
+**已经克隆并断开 GitHub 的副本，从这里继续。** 不用重新克隆或再运行 `detach.py`。Git 只带来源码和 [requirements.lock](../requirements.lock)，不包含 Python、第三方依赖包或 `wheelhouse/`。能拉取 Git 仓库也不能说明可以访问 Python 包源。
+
+### 确认 Python 环境
+
+以下命令在应用根目录执行。已创建 `.venv` 时，先检查实际的解释器和 pip，跳过创建步骤。
+
+```bash
+.venv/bin/python -V
+.venv/bin/python -m pip --version
+```
+
+模板使用 Python 3.12 验证。若当前环境没有 `python3.12` 命令，先用 `python -V` 或 `python3 -V` 核实版本。若 `python` 指向 3.12，可用 `python -m venv .venv` 创建新环境。若版本不合适，通过公司批准的方式准备 Python 3.12，保留旧环境，在干净副本中创建。后续直接调用 `.venv/bin/python`，无需激活。
+
+仅在尚未创建虚拟环境时执行以下命令。
 
 ```bash
 python3.12 -m venv .venv
-.venv/bin/python -m pip install --no-index --find-links ./wheelhouse -r requirements.lock
+```
+
+<a id="install"></a>
+### 安装依赖，按条件二选一
+
+**A. pip 已配置公司批准的包源**，且允许当前环境访问该源时，直接安装锁定依赖。不要加 `--no-index`，它会让 pip 忽略包索引。未确认包源时，先按公司规定配置，避免访问未批准的默认源。
+
+```bash
+.venv/bin/python -m pip install -r requirements.lock
+```
+
+**B. 目标机完全离线**，先在批准的备包环境使用同一版锁文件、相同的操作系统、CPU 架构及 Python 版本。备包环境需能访问获准的包源。已有完整且核验过的离线包时跳过下载。
+
+```bash
+python3.12 -m pip download --only-binary=:all: --dest ./wheelhouse -r requirements.lock
+```
+
+核验来源和完整性后，通过公司允许的方式把整个 `wheelhouse/` 目录导入目标机，放在 `requirements.lock` 同级。只创建空目录无法安装。**在离线目标机上**执行以下命令。
+
+```bash
+(
+  set -e
+  if ! .venv/bin/python -I -c 'from pathlib import Path; raise SystemExit(not any(Path("wheelhouse").glob("*.whl")))'; then
+    echo "缺少离线包。请先导入 wheelhouse，或按 A 使用获准的包源。" >&2
+    exit 1
+  fi
+  .venv/bin/python -m pip install --no-index --find-links ./wheelhouse -r requirements.lock
+)
+```
+
+### 验收
+
+安装成功后再运行以下命令。任一步失败先停下排查，尤其不能只根据 `pip check` 通过就判断依赖已经装齐。完整核心测试还要准备 Node.js，部分测试会启动本机临时 HTTP 服务。
+
+```bash
 .venv/bin/python -m pip check
 ```
 
-日常执行前三项。首次接手、改核心或升级时再执行 `test-core`。这些命令不需要模型密钥。最后一条只给离线测试进程传入基础环境变量，避免模型配置和代理变量干扰模拟请求。只在公司批准的离线环境使用，保留网络隔离。
+下方四项中，日常执行前三项。首次接手、改核心或升级时再执行 `test-core`。这些命令不需要模型密钥。最后一条只给离线测试进程传入基础环境变量，避免模型配置和代理变量干扰模拟请求。只在公司批准的离线环境使用，保留网络隔离。
 
 ```bash
 .venv/bin/python -I -B run.py check
@@ -218,7 +265,9 @@ git -C core switch -c team/local-change
 | --- | --- |
 | `core/` 为空，或 `git submodule status` 以 `-` 开头 | 先核实内网源和锁定提交是否齐全，再在干净副本初始化子模块 |
 | 子模块前有 `+` 或 `U`，或提示版本不一致 | `+` 表示检出版本与索引不同，`U` 表示冲突。先保存改动，区分正在开发的候选与误切版本，按第 4 节处理 |
-| 缺少依赖，或版本与锁文件不一致 | 核对 Python、平台和 `requirements.lock`，补齐获准的离线包。不要通过修改摘要绕过检查 |
+| `wheelhouse` 被忽略，随后出现 `No matching distribution` | 缺失或空目录配合 `--no-index` 会导致 pip 找不到任何候选包。按[安装说明](#install)选择包源或完整离线包。已有包时再核对版本和平台 |
+| `No module named ...` | 先看上一次安装是否成功。用同一个 `.venv/bin/python` 通过 `-m pip` 安装完整锁文件，再运行 `run.py check`。例如 `yaml` 由 PyYAML 提供 |
+| 包源缺少某个锁定版本或环境版本不一致 | 在内网核对 Python、平台与锁文件，按流程补齐指定版本。不要随意改版本或摘要 |
 | 测试提示 SOCKS 代理依赖缺失 | 按第 2 节单独运行离线核心测试，检查进程环境。不要改系统代理或使用真实服务验证 |
 | `core_sync.py` 拒绝候选 | 检查未提交文件、暂存区、未完成的合并、历史完整性和插件版本。查明原因前保留原版本 |
 
