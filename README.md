@@ -1,23 +1,14 @@
 # aik_agent
 
-独立业务应用起始模板。核心库由 Git 子模块固定版本，应用通过自己的入口提供商品适配、规则与评测。模板只含合成样例。核心仓库名是 public_agent，Python 导入名仍为 `aigc_agent`。开始本地业务开发前先断开 GitHub 远端。
+独立业务应用起始模板。核心库由 Git 子模块固定版本，应用通过自己的入口提供商品适配、规则与评测。模板只含合成样例。核心仓库和 Python 包统一使用 `public_agent`。开始本地业务开发前先断开 GitHub 远端。
 
-## 首次获取
+## 内网开发
 
-需要 Git、Python 3.12 和对本私有仓库的读取权限。仅在获准访问 GitHub 的导入环境执行。使用组织镜像时，同级目录下需同时镜像 `aik_agent.git` 和 `public_agent.git`，并保留锁定的核心提交。请勿在 URL 中写入令牌。
+**[内网开发指南](docs/intranet.md)** 包含 GitHub 单向导入、内网镜像克隆、断开外网远端、离线验收、[内网 Agent 接手指令](docs/intranet.md#daily)和[核心升级与回滚](docs/intranet.md#upgrade)。
 
-```bash
-git clone --recurse-submodules https://github.com/w8660094/aik_agent.git
-cd aik_agent
-git submodule status
-python3 -I detach.py
-git remote -v
-git -C core remote -v
-```
+只需递归克隆 `aik_agent`。`core/` 是固定版本的 `public_agent` 子模块，由 `run.py` 从 `core/src/` 导入。业务修改放在应用仓库，`core/` 保持只读。真实代码和数据仅在公司内网管理。
 
-最后两条命令都应无输出。`detach.py` 仅针对刚克隆的原始模板，检查工作区和两个仓库地址后移除 GitHub 的 origin，并设置 `push.default=nothing`。已有本地业务版本库或组织镜像请自行按组织策略管理远端。保留 `.gitmodules` 中的相对路径，后续可绑定获准的同级镜像。该脚本只处理 Git 配置，网络访问仍由运行环境控制。
-
-如果需反复同步，另保留一份只读的上游副本。业务改动只进入下游应用版本库。更新核心时先核验新提交，在隔离目录更新子模块指针、`core.lock.yaml` 和必要的依赖，再运行原有契约与业务回归。保留上一组合以便回滚。
+**内外网默认通过 `main` 单向同步。** 新环境从 `aik_agent/main` 递归克隆，自动检出随模板验收的 `public_agent/main` 提交。首次导入请按指南第 1 节核对远端。已有内网业务仓库只从获准的只读镜像升级核心，不要用外网模板覆盖业务代码。
 
 ## 离线验收
 
@@ -34,7 +25,7 @@ python3.12 -m venv .venv
 若使用已经配置好的受控包源，可将安装行换为 `.venv/bin/python -m pip install -r requirements.lock`。Windows 可使用 `.venv\Scripts\python.exe`。若特定平台需要额外依赖，在下游复验并维护独立依赖锁。版本清单的摘要用于检查文件变化，安装包的可信来源和完整性由导入方核验。
 
 - `check` 检查子模块检出版本、Git 索引指针、源码变更、固定测试摘要、依赖版本和实际导入位置。
-- `test` 运行 4 项来自上游的 v1 接入测试及 10 项模板测试。初始预期为 14 项通过。
+- `test` 运行 4 项来自上游的 v1 接入测试及 11 项模板测试。初始预期为 15 项通过。仅在收集冻结的 v1 测试时，`contracts/conftest.py` 临时映射旧导入名。应用代码直接导入 `public_agent`。
 - `demo` 用两个合成商品执行真实批处理与规则检查。文本生成和模型裁判由本地模拟客户端响应。预期 1 项通过、1 项因 `DEMO_ONLY` 转人工、0 项失败、费用为零。结果放在 `var/<核心短 SHA>/demo-*/`，每次运行独立。
 - 不需要 API key。演示入口没有真实服务模式，并通过 Python 审计钩子拒绝常用网络调用。此检查不能替代进程级网络隔离。
 

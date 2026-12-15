@@ -64,8 +64,8 @@ def activate():
         if importlib.metadata.version(name) != version:
             raise ValueError(f"Version mismatch for {name}. Check requirements.lock.")
     sys.path[:0] = [str(CORE / "src"), str(ROOT)]
-    module = importlib.import_module("aigc_agent")
-    if Path(module.__file__).resolve() != CORE / "src/aigc_agent/__init__.py":
+    module = importlib.import_module("public_agent")
+    if Path(module.__file__).resolve() != CORE / "src/public_agent/__init__.py":
         raise ValueError("Unexpected core import path")
     return lock
 
