@@ -1,20 +1,15 @@
 # aik_agent
 
-独立业务应用起始模板。核心库由 Git 子模块固定版本，应用通过自己的入口提供商品适配、规则与评测。模板只含合成样例。核心仓库和 Python 包统一使用 `public_agent`。开始本地业务开发前先断开 GitHub 远端。
+独立业务应用起始模板。核心库由 Git 子模块固定版本，应用通过自己的入口提供商品适配、规则与评测。模板只含合成样例。核心仓库和 Python 包统一使用 `public_agent`。导入真实业务内容前，确认应用和核心都没有外网远端。
 
-## 内网开发
+## 内网从这里开始
 
-**[内网开发指南](docs/intranet.md)** 包含 GitHub 单向导入、内网镜像克隆、断开外网远端、离线验收、[内网 Agent 接手指令](docs/intranet.md#daily)和[核心升级与回滚](docs/intranet.md#upgrade)。
+**[内网开发指南](docs/intranet.md)** 是开发者和内网 Agent 共用的操作手册。每次派任务时，把[开工指令](docs/intranet.md#handoff)交给内网 Agent，替换其中的本次任务即可。
 
-只需递归克隆 `aik_agent`。`core/` 是固定版本的 `public_agent` 子模块，由 `run.py` 从 `core/src/` 导入。业务代码放在应用层。工具、模型和质检优先使用插件及依赖注入。需要改动核心时，在内网维护独立的核心仓库。真实代码和数据仅在公司内网管理。
+- 新环境按[首次导入](docs/intranet.md#setup)选择公司 Git 或获准的 GitHub 导入方式，再做[离线验收](docs/intranet.md#verify)。
+- 已有业务项目从[日常检查](docs/intranet.md#daily)开始。需要时按指南[接入第一条 SOP](docs/intranet.md#first-task)、[定制和升级核心](docs/intranet.md#upgrade)或[单独更新指南](docs/intranet.md#guide-update)。
 
-**内外网默认通过 `main` 单向同步。** 新环境从 `aik_agent/main` 递归克隆，自动检出随模板验收的 `public_agent/main` 提交。首次导入请按指南第 1 节核对远端。已有业务仓库从内网只读镜像取得上游提交，合并到内网核心分支，保留自己的定制。
-
-### 修改核心后如何验收
-
-在独立的内网开发副本中，先提交 `core/` 里的修改。根仓库保持干净，允许子模块指针尚未暂存。运行 `.venv/bin/python -I -B core_sync.py`，在临时副本中对比原版与候选。需要暂存经过验证的指针与锁文件时追加 `--stage`。引入上游更新时还需指定 `--upstream`，详见[定制与升级](docs/intranet.md#upgrade)。
-
-`core.lock.yaml` 的 `upstream_sha` 是已引入的上游提交，`core_sha` 是实际运行的核心提交。未定制时两者相同。
+默认通过 `main` 单向交付。递归克隆 `aik_agent` 会同时取到已验收的 `public_agent` 版本。内网业务代码和核心定制只保存在公司内网。
 
 ## 离线验收
 
