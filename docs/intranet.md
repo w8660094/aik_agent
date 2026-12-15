@@ -8,26 +8,23 @@
 | 内网的 `aik_agent/` | 内网 Agent | 商品适配、业务 SOP、工作流、质检和业务回归 |
 | `aik_agent/core/` | 内网按版本引入 | 日常只读，升级时更新 Git 子模块指针及 `core.lock.yaml` |
 
+**默认通过 `main` 单向交付。** 外网先把通用改动合入 `public_agent/main`，再用通过验收的提交更新 `aik_agent/main` 的子模块和锁文件。内网以模板 `main` 记录的核心 SHA 为准。即使核心 `main` 又有更新，也保持已验收的版本，直到下一次升级。
+
 ## 1. 首次导入
 
 以下命令使用 Bash、Git 和 Python 3.12。首次导入使用空目录，遇到错误立即停止。**已有业务仓库请直接看[日常开发](#daily)和[升级](#upgrade)，不要重新初始化。**
 
 ### 可以从 GitHub 拉取模板
 
-仅在公司允许访问 GitHub 的导入环境执行。使用已有只读权限，凭证不要写进 URL。先确定要引入哪个版本。
-
-- [包名迁移 PR #1](https://github.com/w8660094/aik_agent/pull/1) 合入前，使用下面的 `origin/codex/public-agent-package`。
-- 合入后，把下面的 `origin/codex/public-agent-package` 换成 `origin/main`。
+仅在公司允许访问 GitHub 的导入环境执行。使用已有只读权限，凭证不要写进 URL。
 
 ```bash
-git clone --recurse-submodules https://github.com/w8660094/aik_agent.git
+git clone --branch main --recurse-submodules https://github.com/w8660094/aik_agent.git
 cd aik_agent
-git branch --no-track intranet/start origin/codex/public-agent-package
 python3.12 -I detach.py
-git switch --recurse-submodules intranet/start
 ```
 
-`detach.py` 只接受干净的初始 `origin/main` 检出。上面先保存目标分支，断开外网远端后再切换。脚本会移除两个仓库的 `origin`，将默认推送设置为 `nothing`。不要直接用 `git clone -b` 检出 PR 后运行该脚本。
+`detach.py` 仅用于刚克隆、干净的 `origin/main` 副本。它会移除根仓库和 `core/` 的 GitHub 远端，并将默认推送设置为 `nothing`。在引入业务内容前检查结果。
 
 ```bash
 git remote -v
@@ -46,17 +43,17 @@ git status --short
 
 由获准的导入流程将模板及核心提交带入内网。将选定的应用版本放到内网应用仓库，在同级提供 `public_agent.git` 只读镜像，并保留 `core.lock.yaml` 指定的提交。`.gitmodules` 的相对路径 `../public_agent.git` 会通过应用仓库地址解析。
 
-在本机将 `APP_GIT` 设为批准的内网应用仓库地址，确认默认分支已包含要使用的版本，再执行以下命令。
+在本机将 `APP_GIT` 设为批准的内网应用仓库地址，确认内网 `main` 已包含要使用的版本，再执行以下命令。
 
 ```bash
-git clone --recurse-submodules "${APP_GIT:?请先设置内网应用仓库地址}" aik_agent
+git clone --branch main --recurse-submodules "${APP_GIT:?请先设置内网应用仓库地址}" aik_agent
 cd aik_agent
 git remote -v
 git -C core remote -v
 git submodule status
 ```
 
-确认所有拉取和推送地址均指向获准的内网服务。此路径保留内网远端，跳过 `detach.py`。如镜像只同步了上游 `main`，可能缺少模板锁定的 PR 提交，请先补齐该提交，勿临时切到核心最新版。
+确认所有拉取和推送地址均指向获准的内网服务。此路径保留内网远端，跳过 `detach.py`。如镜像缺少锁定的核心提交，请先同步 `public_agent/main` 的完整历史，再初始化子模块。不要手动切到核心分支的最新提交。
 
 ## 2. 离线验收
 
@@ -93,15 +90,20 @@ python3.12 -m venv .venv
 <a id="upgrade"></a>
 ## 4. 升级或回滚核心
 
-上游更新不会自动改变 `core/`。保留当前可用版本，在独立、干净的内网副本中验证候选。用 `CORE_MIRROR` 指定内网只读镜像，`CORE_REF` 指定已同步的分支或标签，`CORE_SHA` 填写事先核准的完整提交 SHA。
+已有内网业务代码时，继续使用公司应用仓库。不要在业务目录对外网模板执行 `git pull`。同步方式如下。
+
+1. 通过获准的单向导入流程更新只读镜像。以 `aik_agent/main` 的 `core.lock.yaml` 记录的完整 `core_sha` 为候选，同时检查模板的适配器和依赖变化。
+2. 保留当前可用版本，在干净的独立内网副本中，将 `CORE_MIRROR` 设为内网核心镜像地址，将 `CORE_SHA` 设为已核准的候选 SHA。
+3. 从镜像拉取 `main`，核对候选在该分支历史中，再切到锁定提交。以下命令在应用根目录运行。
 
 ```bash
 (
   set -e
   test -z "$(git status --porcelain)"
   test -z "$(git -C core status --porcelain)"
-  git -C core fetch --no-tags "${CORE_MIRROR:?请设置内网核心镜像}" "${CORE_REF:?请设置候选引用}"
-  test "$(git -C core rev-parse 'FETCH_HEAD^{commit}')" = "${CORE_SHA:?请设置核准的提交 SHA}"
+  git -C core fetch --no-tags "${CORE_MIRROR:?请设置内网核心镜像}" refs/heads/main
+  test "$(git -C core rev-parse --verify "${CORE_SHA:?请设置核准的提交 SHA}^{commit}")" = "$CORE_SHA"
+  git -C core merge-base --is-ancestor "$CORE_SHA" FETCH_HEAD
   git -C core switch --detach "$CORE_SHA"
 )
 ```

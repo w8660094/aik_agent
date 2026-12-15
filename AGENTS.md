@@ -2,6 +2,10 @@
 
 这是下游应用。先阅读 [README](README.md) 和 [内网开发指南](docs/intranet.md)，检查根仓库和 core 子模块的版本、工作区与远端。保护现有修改。初始模板只包含模拟数据，任何真实适配都应在获准的下游环境中进行。
 
+## 版本约定
+
+内外网默认只通过 `main` 单向交付。外网先合入 `public_agent/main`，再将验收通过的子模块指针与 `core.lock.yaml` 一起合入 `aik_agent/main`。内网从获准镜像的 `main` 获取版本，按已验收的 SHA 升级，在内网提交业务变更。不要依赖外网临时分支或用 `git submodule update --remote` 跳过版本锁。
+
 ## 首次接手
 
 1. 检查 `git status --short --branch`、`git submodule status`、`git remote -v` 与 `git -C core remote -v`。不要把业务修改、数据、日志、截图或评测结果提交到外部服务。使用自己的应用仓库和受控核心镜像。
