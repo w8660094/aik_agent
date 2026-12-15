@@ -1,7 +1,10 @@
 """Synthetic replies only. Deliberately has no HTTP transport or model fallback."""
 
 
-class OfflineClient:
+from public_agent.extensions import JsonModelProvider
+
+
+class OfflineClient(JsonModelProvider):
     def __init__(self, samples):
         self._outputs = {"fixture-" + s.sku_id: s.mock_title for s in samples}
         self.calls = []

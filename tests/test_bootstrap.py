@@ -89,3 +89,17 @@ def test_application_uses_only_the_pinned_public_package():
     assert Path(public_agent.__file__).resolve() == ROOT / "core/src/public_agent/__init__.py"
     assert BatchSKUItem is CoreItem
     assert not any(name.split(".")[0] == "aigc_agent" for name in sys.modules)
+
+
+def test_application_plugin_blocks_unfilled_title_before_model_judging():
+    from judges.title_plugin import title_plugin
+    from public_agent.judge.text_judge import TextAutoJudgeEngine
+
+    client = OfflineClient([])
+    judge = TextAutoJudgeEngine(client=client, llm_model="fixture-judge")
+    title_plugin.text_judge(judge)
+    result = asyncio.run(judge.evaluate_text(
+        task_type="title", generated_output="{{name}} 상품", source_facts={"title": "상품"},
+    ))
+    assert result.short_circuited_by == "demo_unfilled_title"
+    assert not result.passed and not client.calls

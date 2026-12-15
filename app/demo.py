@@ -9,6 +9,7 @@ from public_agent.orchestrator import DAGReActOrchestrator
 from adapters.catalog import build_item, load_samples
 from adapters.offline import OfflineClient
 from judges.acceptance import verify_demo
+from judges.title_plugin import title_plugin
 from workflows.titles import title_plan
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,7 +22,7 @@ async def run_demo(runs: Path) -> dict:
     items = [build_item(s, work / "catalog") for s in samples]
     client = OfflineClient(samples)
     engine = DAGReActOrchestrator(
-        client=client, skill_registry=skills, memory_store=LongTermMemoryStore(work / "memory.db"),
+        plugins=[title_plugin], client=client, skill_registry=skills, memory_store=LongTermMemoryStore(work / "memory.db"),
         llm_model="fixture-judge", text_model="fixture-judge", use_openai_tool_calling=False,
     )
     output = work / "outputs"
